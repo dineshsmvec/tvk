@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-800 antialiased;
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl;
+  }
+  .neon-text-blue {
+    text-shadow: 0 0 10px rgba(0, 187, 255, 0.7), 0 0 20px rgba(0, 187, 255, 0.5);
+  }
+  .neon-text-green {
+    text-shadow: 0 0 10px rgba(0, 255, 0, 0.7), 0 0 20px rgba(0, 255, 0, 0.5);
+  }
+}
+

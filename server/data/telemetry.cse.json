@@ -1,0 +1,30 @@
+﻿{
+  "updateIntervalMs": 2000,
+  "vehicles": {
+    "ev": {
+      "battery": [60, 95],
+      "voltage": [360, 410],
+      "current": [80, 180],
+      "power": [20, 80],
+      "temperature": [28, 50],
+      "speed": [20, 130],
+      "health": [70, 100]
+    },
+    "fuel": {
+      "fuelLevel": [10, 95],
+      "engineTemp": [75, 110],
+      "speed": [20, 150],
+      "rpm": [900, 4200],
+      "fuelConsumption": [6, 20],
+      "health": [65, 100]
+    },
+    "hybrid": {
+      "battery": [35, 90],
+      "fuelLevel": [10, 80],
+      "motorPower": [10, 60],
+      "efficiency": [70, 98],
+      "speed": [20, 140],
+      "health": [68, 100]
+    }
+  }
+}

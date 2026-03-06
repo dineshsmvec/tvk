@@ -1,0 +1,6 @@
+﻿node_modules/
+dist/
+.vite/
+*.log
+server/data/telemetry.db.json
+server/data/telemetry.db.tmp.json
