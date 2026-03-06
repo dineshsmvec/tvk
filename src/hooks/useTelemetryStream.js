@@ -2,7 +2,9 @@
 import { getLatestTelemetry, getTelemetryHistory } from "../lib/telemetryApi";
 
 function toChartTime(timestamp) {
-  return new Date(timestamp).toLocaleTimeString([], {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "--:--:--";
+  return date.toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit"
@@ -49,10 +51,13 @@ export default function useTelemetryStream(vehicleType, historyLimit = 12) {
   }, [vehicleType, historyLimit]);
 
   const chartData = useMemo(() => {
-    return [...history].reverse().map((item) => ({
-      ...item,
-      time: toChartTime(item.timestamp)
-    }));
+    return [...history]
+      .reverse()
+      .filter((item) => item && typeof item === "object")
+      .map((item) => ({
+        ...item,
+        time: toChartTime(item.timestamp)
+      }));
   }, [history]);
 
   return { latest, history, chartData, loading, error };

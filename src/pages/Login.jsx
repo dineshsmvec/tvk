@@ -1,68 +1,94 @@
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { Zap } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { LogIn } from "lucide-react";
+import { loginUser } from "../lib/authApi";
+import { isAuthenticated, setSession } from "../lib/session";
 
 const Login = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleLogin = (e) => {
-    e.preventDefault();
-    navigate("/select-vehicle");
+  useEffect(() => {
+    if (isAuthenticated()) {
+      navigate("/select-vehicle", { replace: true });
+    }
+  }, [navigate]);
+
+  const onSubmit = async (event) => {
+    event.preventDefault();
+    setLoading(true);
+    setError("");
+
+    try {
+      const result = await loginUser({ email, password });
+      setSession({ token: result.token, user: result.data });
+      navigate("/select-vehicle", { replace: true });
+    } catch (err) {
+      setError(err.message || "Login failed");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      {/* Background Glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-neonBlue/10 rounded-full blur-[120px] pointer-events-none"></div>
-      
-      <div className="w-full max-w-md glass rounded-2xl p-8 relative z-10 animate-in fade-in zoom-in-95 duration-500">
-        <div className="flex flex-col items-center mb-8 text-center">
-          <div className="p-3 bg-white rounded-xl mb-4 border border-slate-200 shadow-[0_0_15px_rgba(0,187,255,0.2)]">
-            <Zap className="text-neonBlue" size={32} />
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="panel float-in w-full max-w-md p-8">
+        <div className="mb-8 text-center">
+          <div className="mx-auto mb-4 w-fit rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-cyan-700 glow-cyan">
+            <LogIn size={24} />
           </div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">System Access</h1>
-          <p className="text-slate-600">Adaptive AI Battery Intelligence System</p>
+          <h1 className="text-3xl font-bold text-slate-900">Vehicle Monitoring Login</h1>
+          <p className="mt-2 text-sm text-slate-600">Access real-time smart vehicle alert and fault detection system</p>
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-5">
+        <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Email</label>
-            <input 
-              type="email" 
+            <label className="mb-1 block text-xs uppercase tracking-[0.14em] text-slate-500">Email</label>
+            <input
+              type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-lg px-4 py-3 text-slate-900 focus:outline-none focus:border-neonBlue focus:ring-1 focus:ring-neonBlue transition-all placeholder:text-slate-600"
-              placeholder="operator@system.io"
+              placeholder="operator@fleet.com"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-cyan-400"
             />
           </div>
+
           <div>
-            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Password</label>
-            <input 
-              type="password" 
+            <label className="mb-1 block text-xs uppercase tracking-[0.14em] text-slate-500">Password</label>
+            <input
+              type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-lg px-4 py-3 text-slate-900 focus:outline-none focus:border-neonBlue focus:ring-1 focus:ring-neonBlue transition-all placeholder:text-slate-600"
-              placeholder="••••••••"
+              placeholder="********"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-cyan-400"
             />
           </div>
 
-          <button 
-            type="submit" 
-            className="w-full bg-gradient-to-r from-neonBlue to-blue-600 hover:from-blue-500 hover:to-blue-700 text-slate-900 font-bold py-3 px-4 rounded-lg transition-all duration-300 shadow-[0_0_20px_rgba(0,187,255,0.3)] hover:shadow-[0_0_30px_rgba(0,187,255,0.5)] flex items-center justify-center mt-2"
+          {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 px-4 py-3 text-sm font-semibold text-slate-900 transition hover:brightness-110 disabled:opacity-60"
           >
-            INITIALIZE UPLINK
+            {loading ? "Authenticating..." : "Login"}
           </button>
         </form>
 
-        <div className="mt-6 text-center text-sm text-slate-600">
-          New operator? <Link to="/signup" className="text-neonBlue hover:text-blue-400 font-medium transition-colors">Register credentials</Link>
-        </div>
+        <p className="mt-5 text-center text-sm text-slate-600">
+          Need an account?{" "}
+          <Link to="/signup" className="font-semibold text-cyan-700 hover:text-cyan-600">
+            Signup
+          </Link>
+        </p>
       </div>
     </div>
   );
 };
+
 export default Login;

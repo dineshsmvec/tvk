@@ -1,21 +1,18 @@
 /** @type {import("tailwindcss").Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
       colors: {
-        neonBlue: "#0bf",
-        neonGreen: "#0f0",
-        neonPurple: "#f0f",
-        darkUiLine: "#334155"
+        neonBlue: "#22d3ee",
+        neonGreen: "#34d399",
+        neonSky: "#38bdf8",
+        darkUiLine: "#1e293b"
       },
       fontFamily: {
-        sans: ["Inter", "Roboto", "sans-serif"],
+        sans: ["Space Grotesk", "Segoe UI", "sans-serif"]
       }
-    },
+    }
   },
-  plugins: [],
-}
+  plugins: []
+};

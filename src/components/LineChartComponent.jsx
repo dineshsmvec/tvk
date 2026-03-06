@@ -1,31 +1,39 @@
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 import Card from "./Card";
 
-const LineChartComponent = ({ title, data, dataKey, color = "#0bf" }) => {
+const LineChartComponent = ({ title, data, lines }) => {
   return (
     <Card title={title}>
-      <div className="h-64 w-full mt-2">
+      <div className="h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
-            <XAxis dataKey="time" stroke="#64748b" tick={{ fill: "#64748b" }} axisLine={false} tickLine={false} />
-            <YAxis stroke="#64748b" tick={{ fill: "#64748b" }} axisLine={false} tickLine={false} />
-            <Tooltip 
-              contentStyle={{ backgroundColor: "#ffffff", borderColor: "#1e293b", borderRadius: "0.5rem" }} 
-              itemStyle={{ color: "#1e293b" }}
+            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+            <XAxis dataKey="time" stroke="#94a3b8" tick={{ fill: "#64748b", fontSize: 12 }} axisLine={false} tickLine={false} />
+            <YAxis stroke="#94a3b8" tick={{ fill: "#64748b", fontSize: 12 }} axisLine={false} tickLine={false} />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: "#ffffff",
+                border: "1px solid #e2e8f0",
+                borderRadius: "12px",
+                color: "#1e293b"
+              }}
             />
-            <Line 
-              type="monotone" 
-              dataKey={dataKey} 
-              stroke={color} 
-              strokeWidth={3} 
-              dot={{ fill: color, strokeWidth: 2, r: 4 }} 
-              activeDot={{ r: 6, fill: "#fff", stroke: color }}
-            />
+            {lines.map((line) => (
+              <Line
+                key={line.dataKey}
+                type="monotone"
+                dataKey={line.dataKey}
+                stroke={line.color}
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={{ r: 4, fill: line.color }}
+              />
+            ))}
           </LineChart>
         </ResponsiveContainer>
       </div>
     </Card>
   );
 };
+
 export default LineChartComponent;

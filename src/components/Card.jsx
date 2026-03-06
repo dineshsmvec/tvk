@@ -2,16 +2,15 @@ import clsx from "clsx";
 
 const Card = ({ children, className, title, noPadding = false }) => {
   return (
-    <div className={clsx("glass rounded-xl overflow-hidden flex flex-col", className)}>
+    <section className={clsx("panel overflow-hidden", className)}>
       {title && (
-        <div className="px-5 py-3 border-b border-slate-200 font-medium text-slate-700">
+        <header className="border-b border-slate-200 px-5 py-3 text-sm font-semibold uppercase tracking-[0.14em] text-slate-600">
           {title}
-        </div>
+        </header>
       )}
-      <div className={clsx("flex-1", !noPadding && "p-5")}>
-        {children}
-      </div>
-    </div>
+      <div className={clsx("h-full", !noPadding && "p-5")}>{children}</div>
+    </section>
   );
 };
+
 export default Card;

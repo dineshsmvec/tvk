@@ -1,5 +1,5 @@
-﻿import { useState } from "react";
-import { Battery, Fuel, Activity, Settings2, Zap } from "lucide-react";
+import { useState } from "react";
+import { Battery, Fuel, Activity, Settings2, Zap, AlertTriangle } from "lucide-react";
 import clsx from "clsx";
 import MetricCard from "../components/MetricCard";
 import LineChartComponent from "../components/LineChartComponent";
@@ -9,6 +9,8 @@ import useTelemetryStream from "../hooks/useTelemetryStream";
 const HybridDashboard = () => {
   const [activeMode, setActiveMode] = useState("Hybrid");
   const { latest, chartData, error } = useTelemetryStream("hybrid", 12);
+  const healthScore = latest?.health ?? 0;
+  const isLowHealth = healthScore < 60;
 
   const modes = [
     { name: "Electric", description: "Zero emissions" },
@@ -47,11 +49,23 @@ const HybridDashboard = () => {
         </Card>
       )}
 
+      {isLowHealth && (
+        <Card className="border border-red-300 bg-red-50 text-red-700">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5" size={18} />
+            <div>
+              <p className="font-semibold">Service Required</p>
+              <p className="text-sm">Health score is low. Warranty Not Available until hybrid system service is completed.</p>
+            </div>
+          </div>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard title="Battery Level" value={latest?.battery ?? "--"} unit="%" icon={Battery} colorClass="text-neonGreen" />
         <MetricCard title="Fuel Level" value={latest?.fuelLevel ?? "--"} unit="%" icon={Fuel} colorClass="text-orange-500" />
         <MetricCard title="Motor Power" value={latest?.motorPower ?? "--"} unit="kW" icon={Zap} colorClass="text-neonBlue" />
-        <MetricCard title="Comb. Efficiency" value={latest?.efficiency ?? "--"} unit="%" icon={Activity} colorClass="text-neonPurple" />
+        <MetricCard title="Comb. Efficiency" value={latest?.efficiency ?? "--"} unit="%" icon={Activity} colorClass={isLowHealth ? "text-red-500" : "text-neonPurple"} alert={isLowHealth} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

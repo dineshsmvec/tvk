@@ -1,13 +1,16 @@
-﻿import http from "node:http";
+import http from "node:http";
 import fs from "node:fs";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { URL } from "node:url";
+import { pbkdf2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 
 const PORT = Number(process.env.API_PORT || 4000);
 const DATA_DIR = path.resolve("server/data");
 const DB_FILE = path.join(DATA_DIR, "telemetry.db.json");
 const DB_TMP_FILE = path.join(DATA_DIR, "telemetry.db.tmp.json");
+const USERS_FILE = path.join(DATA_DIR, "users.db.json");
+const USERS_TMP_FILE = path.join(DATA_DIR, "users.db.tmp.json");
 const CSE_FILE = path.join(DATA_DIR, "telemetry.cse.json");
 const MAX_RECORDS = 5000;
 
@@ -43,11 +46,16 @@ const DEFAULT_CSE_CONFIG = {
 };
 
 const defaultDb = { telemetry: [] };
+const defaultUsersDb = { users: [] };
+
 let db = defaultDb;
+let usersDb = defaultUsersDb;
 let cseConfig = DEFAULT_CSE_CONFIG;
 let generatorTimer = null;
-let writeInFlight = false;
-let writeQueued = false;
+let telemetryWriteInFlight = false;
+let telemetryWriteQueued = false;
+let usersWriteInFlight = false;
+let usersWriteQueued = false;
 
 function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
@@ -113,35 +121,79 @@ function generateTelemetryForVehicle(vehicleType, ranges) {
   };
 }
 
-async function atomicWriteDb(payload) {
-  const content = `${JSON.stringify(payload, null, 2)}\n`;
-  await writeFile(DB_TMP_FILE, content, "utf-8");
-  await fs.promises.rename(DB_TMP_FILE, DB_FILE);
+function toPublicUser(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    vehicleRegNo: user.vehicleRegNo,
+    createdAt: user.createdAt
+  };
 }
 
-async function persistDb() {
-  if (writeInFlight) {
-    writeQueued = true;
+function normalizeEmail(email) {
+  return String(email || "").trim().toLowerCase();
+}
+
+function createPasswordRecord(password) {
+  const salt = randomBytes(16).toString("hex");
+  const passwordHash = pbkdf2Sync(password, salt, 120000, 64, "sha512").toString("hex");
+  return { salt, passwordHash };
+}
+
+function verifyPassword(password, salt, storedHashHex) {
+  const computed = pbkdf2Sync(password, salt, 120000, 64, "sha512");
+  const stored = Buffer.from(storedHashHex, "hex");
+  return computed.length === stored.length && timingSafeEqual(computed, stored);
+}
+
+async function atomicWrite(filePath, tmpPath, payload) {
+  const content = `${JSON.stringify(payload, null, 2)}\n`;
+  await writeFile(tmpPath, content, "utf-8");
+  await fs.promises.rename(tmpPath, filePath);
+}
+
+async function persistTelemetryDb() {
+  if (telemetryWriteInFlight) {
+    telemetryWriteQueued = true;
     return;
   }
 
-  writeInFlight = true;
+  telemetryWriteInFlight = true;
   try {
     try {
-      await atomicWriteDb(db);
+      await atomicWrite(DB_FILE, DB_TMP_FILE, db);
     } catch (error) {
       if (error?.code === "EBADF" || error?.code === "EPERM") {
         await new Promise((resolve) => setTimeout(resolve, 50));
-        await atomicWriteDb(db);
+        await atomicWrite(DB_FILE, DB_TMP_FILE, db);
       } else {
         throw error;
       }
     }
   } finally {
-    writeInFlight = false;
-    if (writeQueued) {
-      writeQueued = false;
-      void persistDb();
+    telemetryWriteInFlight = false;
+    if (telemetryWriteQueued) {
+      telemetryWriteQueued = false;
+      void persistTelemetryDb();
+    }
+  }
+}
+
+async function persistUsersDb() {
+  if (usersWriteInFlight) {
+    usersWriteQueued = true;
+    return;
+  }
+
+  usersWriteInFlight = true;
+  try {
+    await atomicWrite(USERS_FILE, USERS_TMP_FILE, usersDb);
+  } finally {
+    usersWriteInFlight = false;
+    if (usersWriteQueued) {
+      usersWriteQueued = false;
+      void persistUsersDb();
     }
   }
 }
@@ -154,6 +206,9 @@ async function ensureDataFiles() {
   if (!fs.existsSync(DB_FILE)) {
     await writeFile(DB_FILE, `${JSON.stringify(defaultDb, null, 2)}\n`, "utf-8");
   }
+  if (!fs.existsSync(USERS_FILE)) {
+    await writeFile(USERS_FILE, `${JSON.stringify(defaultUsersDb, null, 2)}\n`, "utf-8");
+  }
 }
 
 async function loadDb() {
@@ -163,7 +218,18 @@ async function loadDb() {
     db = { telemetry: Array.isArray(parsed.telemetry) ? parsed.telemetry : [] };
   } catch {
     db = defaultDb;
-    await persistDb();
+    await persistTelemetryDb();
+  }
+}
+
+async function loadUsersDb() {
+  try {
+    const raw = await readFile(USERS_FILE, "utf-8");
+    const parsed = JSON.parse(raw);
+    usersDb = { users: Array.isArray(parsed.users) ? parsed.users : [] };
+  } catch {
+    usersDb = defaultUsersDb;
+    await persistUsersDb();
   }
 }
 
@@ -189,7 +255,7 @@ function startGenerator() {
         generated.push(generateTelemetryForVehicle(vehicleType, ranges));
       }
       db.telemetry = clampHistory([...db.telemetry, ...generated]);
-      void persistDb();
+      void persistTelemetryDb();
     } catch (error) {
       console.error("Telemetry generation error:", error.message);
     }
@@ -247,10 +313,76 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const { pathname, searchParams } = url;
 
+  if (pathname === "/api/auth/signup" && req.method === "POST") {
+    try {
+      const body = await parseBody(req);
+      const name = String(body.name || "").trim();
+      const email = normalizeEmail(body.email);
+      const password = String(body.password || "");
+      const vehicleRegNo = String(body.vehicleRegNo || "").trim().toUpperCase();
+
+      if (!name || !email || !password || !vehicleRegNo) {
+        return sendJson(res, 400, { error: "All fields are required" });
+      }
+      if (password.length < 6) {
+        return sendJson(res, 400, { error: "Password must be at least 6 characters" });
+      }
+      if (usersDb.users.some((u) => normalizeEmail(u.email) === email)) {
+        return sendJson(res, 409, { error: "Email already registered" });
+      }
+
+      const { salt, passwordHash } = createPasswordRecord(password);
+      const user = {
+        id: randomUUID(),
+        name,
+        email,
+        vehicleRegNo,
+        salt,
+        passwordHash,
+        createdAt: new Date().toISOString()
+      };
+
+      usersDb.users.push(user);
+      await persistUsersDb();
+
+      return sendJson(res, 201, {
+        data: toPublicUser(user),
+        token: randomUUID()
+      });
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  if (pathname === "/api/auth/login" && req.method === "POST") {
+    try {
+      const body = await parseBody(req);
+      const email = normalizeEmail(body.email);
+      const password = String(body.password || "");
+
+      if (!email || !password) {
+        return sendJson(res, 400, { error: "Email and password are required" });
+      }
+
+      const user = usersDb.users.find((u) => normalizeEmail(u.email) === email);
+      if (!user || !verifyPassword(password, user.salt, user.passwordHash)) {
+        return sendJson(res, 401, { error: "Invalid email or password" });
+      }
+
+      return sendJson(res, 200, {
+        data: toPublicUser(user),
+        token: randomUUID()
+      });
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
   if (pathname === "/api/health" && req.method === "GET") {
     return sendJson(res, 200, {
       status: "ok",
       records: db.telemetry.length,
+      users: usersDb.users.length,
       updateIntervalMs: Number(cseConfig.updateIntervalMs || 2000)
     });
   }
@@ -280,7 +412,7 @@ const server = http.createServer(async (req, res) => {
         ...body.metrics
       };
       db.telemetry = clampHistory([...db.telemetry, record]);
-      await persistDb();
+      await persistTelemetryDb();
       return sendJson(res, 201, { data: record });
     } catch (error) {
       return sendJson(res, 400, { error: error.message });
@@ -296,8 +428,7 @@ const server = http.createServer(async (req, res) => {
 
 async function boot() {
   await ensureDataFiles();
-  await loadDb();
-  await loadCseConfig();
+  await Promise.all([loadDb(), loadUsersDb(), loadCseConfig()]);
   startGenerator();
 
   fs.watchFile(CSE_FILE, { interval: 1000 }, async () => {

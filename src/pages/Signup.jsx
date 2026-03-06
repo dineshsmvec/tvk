@@ -1,66 +1,131 @@
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { Activity } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { UserPlus } from "lucide-react";
+import { signupUser } from "../lib/authApi";
+import { isAuthenticated } from "../lib/session";
 
 const Signup = () => {
   const navigate = useNavigate();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [vehicleRegNo, setVehicleRegNo] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSignup = (e) => {
-    e.preventDefault();
-    navigate("/select-vehicle");
+  useEffect(() => {
+    if (isAuthenticated()) {
+      navigate("/select-vehicle", { replace: true });
+    }
+  }, [navigate]);
+
+  const onSubmit = async (event) => {
+    event.preventDefault();
+    setError("");
+
+    if (password !== confirmPassword) {
+      setError("Password and confirm password do not match.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await signupUser({ name, email, password, vehicleRegNo });
+      navigate("/login", { replace: true });
+    } catch (err) {
+      setError(err.message || "Signup failed");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      {/* Background Glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-neonPurple/10 rounded-full blur-[120px] pointer-events-none"></div>
-      
-      <div className="w-full max-w-md glass rounded-2xl p-8 relative z-10 animate-in fade-in zoom-in-95 duration-500">
-        <div className="flex flex-col items-center mb-6 text-center">
-          <div className="p-3 bg-white rounded-xl mb-4 border border-slate-200 shadow-[0_0_15px_rgba(255,0,255,0.2)]">
-            <Activity className="text-neonPurple" size={32} />
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="panel float-in w-full max-w-lg p-8">
+        <div className="mb-7 text-center">
+          <div className="mx-auto mb-4 w-fit rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-700 glow-green">
+            <UserPlus size={24} />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 mb-2 tracking-tight">Register Operator</h1>
-          <p className="text-slate-600 text-sm">Secure telemetric uplink initialization</p>
+          <h1 className="text-3xl font-bold text-slate-900">Create Operator Account</h1>
         </div>
 
-        <form onSubmit={handleSignup} className="space-y-4">
+        <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Full Name</label>
-            <input required type="text" className="w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-slate-900 focus:outline-none focus:border-neonPurple focus:ring-1 focus:ring-neonPurple transition-all" />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Email</label>
-            <input required type="email" className="w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-slate-900 focus:outline-none focus:border-neonPurple focus:ring-1 focus:ring-neonPurple transition-all" />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Password</label>
-              <input required type="password" className="w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-slate-900 focus:outline-none focus:border-neonPurple focus:ring-1 focus:ring-neonPurple transition-all" />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Confirm</label>
-              <input required type="password" className="w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-slate-900 focus:outline-none focus:border-neonPurple focus:ring-1 focus:ring-neonPurple transition-all" />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Vehicle Registration No.</label>
-            <input required type="text" className="w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-slate-900 focus:outline-none focus:border-neonPurple focus:ring-1 focus:ring-neonPurple transition-all font-mono uppercase" placeholder="EV-2026-X" />
+            <label className="mb-1 block text-xs uppercase tracking-[0.14em] text-slate-500">Name</label>
+            <input
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-cyan-400"
+            />
           </div>
 
-          <button 
-            type="submit" 
-            className="w-full bg-gradient-to-r from-neonPurple to-purple-600 hover:from-purple-500 hover:to-purple-700 text-slate-900 font-bold py-3 px-4 rounded-lg transition-all duration-300 shadow-[0_0_20px_rgba(255,0,255,0.3)] hover:shadow-[0_0_30px_rgba(255,0,255,0.5)] mt-4"
+          <div>
+            <label className="mb-1 block text-xs uppercase tracking-[0.14em] text-slate-500">Email</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-cyan-400"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs uppercase tracking-[0.14em] text-slate-500">Password</label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-cyan-400"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs uppercase tracking-[0.14em] text-slate-500">Confirm Password</label>
+              <input
+                type="password"
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-cyan-400"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs uppercase tracking-[0.14em] text-slate-500">Vehicle Registration Number</label>
+            <input
+              required
+              value={vehicleRegNo}
+              onChange={(e) => setVehicleRegNo(e.target.value.toUpperCase())}
+              placeholder="MH12AB1234"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm uppercase text-slate-900 outline-none focus:border-cyan-400"
+            />
+          </div>
+
+          {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 px-4 py-3 text-sm font-semibold text-slate-900 transition hover:brightness-110 disabled:opacity-60"
           >
-            CREATE ACCOUNT
+            {loading ? "Creating Account..." : "Signup"}
           </button>
         </form>
 
-        <div className="mt-6 text-center text-sm text-slate-600">
-          Existing operator? <Link to="/login" className="text-neonPurple hover:text-purple-400 font-medium transition-colors">Return to login</Link>
-        </div>
+        <p className="mt-5 text-center text-sm text-slate-600">
+          Already registered?{" "}
+          <Link to="/login" className="font-semibold text-cyan-700 hover:text-cyan-600">
+            Login
+          </Link>
+        </p>
       </div>
     </div>
   );
 };
+
 export default Signup;

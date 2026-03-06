@@ -1,22 +1,56 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+}
+
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-800 antialiased;
+    @apply bg-slate-100 text-slate-900 antialiased;
+    font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(14, 165, 233, 0.12), transparent 35%),
+      radial-gradient(circle at 85% 0%, rgba(16, 185, 129, 0.1), transparent 38%),
+      linear-gradient(160deg, #f8fafc 0%, #eef2ff 50%, #f0f9ff 100%);
+    min-height: 100vh;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-slate-200 bg-white/90 backdrop-blur-md shadow-[0_10px_30px_rgba(15,23,42,0.08)];
+  }
+
+  .neon-pill {
+    @apply inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold tracking-wide;
   }
 }
 
 @layer utilities {
-  .glass {
-    @apply bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl;
+  .glow-cyan {
+    box-shadow: 0 0 20px rgba(14, 165, 233, 0.22);
   }
-  .neon-text-blue {
-    text-shadow: 0 0 10px rgba(0, 187, 255, 0.7), 0 0 20px rgba(0, 187, 255, 0.5);
+
+  .glow-green {
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.22);
   }
-  .neon-text-green {
-    text-shadow: 0 0 10px rgba(0, 255, 0, 0.7), 0 0 20px rgba(0, 255, 0, 0.5);
+
+  .float-in {
+    animation: floatIn 0.45s ease-out both;
   }
 }
 
+@keyframes floatIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
